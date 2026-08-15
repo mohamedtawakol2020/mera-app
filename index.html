@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مِرآة — منظم الأسرة</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#172033;font-family:Tahoma,Arial,sans-serif}
+button,input,select{font:inherit}button{border:0;border-radius:12px;padding:11px 15px;background:#263f78;color:#fff;cursor:pointer}
+button.secondary{background:#edf1f7;color:#26344d}button.danger{background:#fff0f0;color:#b42318}button.ok{background:#e8f7ee;color:#157347}
+.app{max-width:1080px;margin:auto;padding:16px}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.brand{font-size:26px;font-weight:800}.muted{color:#718096;font-size:13px}.actions{display:flex;gap:7px;flex-wrap:wrap}
+.panel{background:#fff;border:1px solid #e3e8f0;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 7px 25px #1725540b}
+.tabs{display:flex;gap:7px;overflow:auto}.tab{white-space:nowrap;background:#eef2f7;color:#334155}.tab.active{background:#263f78;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.child{display:flex;align-items:center;gap:14px;cursor:pointer;min-height:130px}
+.avatar{width:78px;height:78px;border-radius:50%;object-fit:cover;background:#e9edf4;display:block}.avatarFallback{width:78px;height:78px;border-radius:50%;background:#e9edf4;display:grid;place-items:center;font-size:30px}
+.term{display:flex;justify-content:space-between;align-items:center;background:#eff5ff;border:1px solid #d9e4ff;border-radius:14px;padding:12px;margin:12px 0}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:bold}
+.field input,.field select{padding:11px;border:1px solid #d7dde7;border-radius:11px;background:#fff}.empty{text-align:center;padding:28px;color:#8a95a7}
+.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.calhead{text-align:center;color:#6b7280;font-size:12px;padding:6px}
+.calday{min-height:88px;border:1px solid #e3e7ee;background:#fafbfe;border-radius:10px;padding:6px;cursor:pointer}.calday.today{outline:2px solid #263f78}.calday.selected{background:#eef5ff}
+.dot{display:block;font-size:11px;background:#e8edf7;border-radius:6px;padding:3px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}.day{min-height:170px;background:#fafbfe;border:1px solid #e3e7ee;border-radius:12px;padding:8px}
+.event{background:#fff;border:1px solid #e0e5ec;border-radius:10px;padding:9px;margin-top:7px}.event small{display:block;color:#697588;margin-top:3px}
+.badge{display:inline-block;background:#edf1f7;border-radius:999px;padding:4px 8px;font-size:11px;margin-top:5px}.contact{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid #e5e9ef;border-radius:13px;padding:12px;margin:8px 0}
+.school{overflow:auto}.school table{border-collapse:collapse;width:100%;min-width:720px}.school th,.school td{border:1px solid #dfe4eb;padding:8px;text-align:center}
+.notice{background:#fff8e7;border:1px solid #f0dfad;border-radius:12px;padding:10px;color:#6f5310}
+.login{min-height:100vh;display:grid;place-items:center;padding:20px}.loginbox{width:min(390px,100%);background:#fff;padding:26px;border-radius:22px;box-shadow:0 18px 55px #17255418}
+@media(max-width:650px){.week{grid-template-columns:1fr}.day{min-height:90px}.calendar{gap:3px}.calday{min-height:68px;padding:4px}.app{padding:10px}}
+
+.financeRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin-top:10px}
+.pay{padding:8px 10px;border-radius:9px;border:1px solid #dfe5ee;background:#fff}
+.pay.done{background:#e9f8ef;color:#167346}.pay.due{background:#fff0f0;color:#b42318}
+.soundBox{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+</style>
+</head>
+<body><div id="root"></div>
+<script>
+const KEY="mera_family_v2";
+const DAYS=["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+let db=load(), childId=null, activeTab="school", view="month", selectedDate=new Date(), calDate=new Date();
+
+function load(){
+ try{let x=JSON.parse(localStorage.getItem(KEY));if(x)return normalize(x)}catch(e){}
+ return {admin:{u:"admin",p:"1234"},contacts:[],children:[]};
+}
+function normalize(x){
+ x.contacts=x.contacts||[];x.children=x.children||[];
+ x.children.forEach(c=>{c.expenses=c.expenses||[];c.soundUri=c.soundUri||'';c.tabs=c.tabs||[{id:"school",name:"المدرسة",type:"school"},{id:"lessons",name:"الدروس",type:"appointments"},{id:"training",name:"التمرين",type:"appointments"},{id:"doctor",name:"الطبيب",type:"appointments"}];c.events=c.events||{};c.tabs.forEach(t=>{if(t.type!=="school"&&!c.events[t.id])c.events[t.id]=[]});c.subjects=c.subjects||[];c.school=c.school||{start:"",end:"",grid:{}}});
+ return x;
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(db))}
+function uid(){return Math.random().toString(36).slice(2)+Date.now()}
+function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+function child(){return db.children.find(x=>x.id===childId)}
+function time12(t){if(!t)return"—";let [h,m]=t.split(":").map(Number),ap=h>=12?"م":"ص",hh=h%12||12;return hh+":"+String(m).padStart(2,"0")+" "+ap}
+function dateStr(d){return d.toISOString().slice(0,10)}
+function contactLabel(type){
+ let s=type.toLowerCase(), f=[];
+ if(/مدرس/.test(s))f.push("مدرس");
+ if(/طبيب|دكتور/.test(s))f.push("طبيب / دكتور");
+ if(/مدرب|كوتش/.test(s))f.push("مدرب / كوتش");
+ if(/شيخ|محفظ/.test(s))f.push("شيخ / مُحفظ");
+ return f.length===1?f[0]:null;
+}
+function login(){
+ root.innerHTML=`<div class="login"><div class="loginbox"><div class="brand">مِرآة</div><p class="muted">منظّم الأسرة ومواعيد الأطفال</p>
+ <label class="field">اسم المستخدم<input id="lu" value="admin"></label><br>
+ <label class="field">كلمة المرور<input id="lp" type="password" value="1234"></label><br>
+ <button style="width:100%" onclick="doLogin()">دخول</button>
+ <p class="muted">بيانات التجربة: admin / 1234</p></div></div>`;
+}
+function doLogin(){if(lu.value===db.admin.u&&lp.value===db.admin.p)home();else alert("اسم المستخدم أو كلمة المرور غير صحيحة")}
+function home(){
+ root.innerHTML=`<div class="app"><div class="top"><div><div class="brand">مِرآة</div><span class="muted">لوحة الأسرة</span></div>
+ <div class="actions"><button onclick="contactsPage()">📞 دليل التواصل</button><button onclick="addChild()">＋ إضافة طفل</button></div></div>
+ <div class="panel"><div class="tabs"><button class="tab active">👦 الأطفال</button><button class="tab" onclick="contactsPage()">📞 دليل التواصل</button></div></div>
+ <div class="grid">${db.children.map(c=>`<div class="panel child" onclick="openChild('${c.id}')">${c.image?`<img class="avatar" src="${c.image}">`:`<div class="avatarFallback">👦</div>`}<div><h3>${esc(c.name)}</h3><div class="muted">${c.termStart&&c.termEnd?`التيرم: ${c.termStart} → ${c.termEnd}`:"مدة التيرم غير محددة"}</div></div></div>`).join("")||`<div class="panel empty">لم تتم إضافة أطفال بعد.</div>`}</div></div>`;
+}
+function addChild(){
+ root.innerHTML=`<div class="app"><div class="panel"><button class="secondary" onclick="home()">← الأطفال</button><h2>إضافة طفل</h2>
+ <div class="form"><label class="field">اسم الطفل<input id="newName"></label><label class="field">صورة الطفل<input id="newImg" type="file" accept="image/*"></label></div>
+ <p class="muted">اختيار الصورة يفتح ملفات الهاتف مباشرة.</p><button onclick="saveChildNew()">حفظ والعودة للأطفال</button></div></div>`;
+}
+function saveChildNew(){
+ let n=newName.value.trim();if(!n)return alert("اكتب اسم الطفل.");
+ let c={id:uid(),name:n,image:"",termStart:"",termEnd:"",tabs:[{id:"school",name:"المدرسة",type:"school"},{id:"lessons",name:"الدروس",type:"appointments"},{id:"training",name:"التمرين",type:"appointments"},{id:"doctor",name:"الطبيب",type:"appointments"}],subjects:[],school:{start:"",end:"",grid:{}},events:{lessons:[],training:[],doctor:[]}};
+ db.children.push(c);
+ let f=newImg.files[0];
+ if(f){let r=new FileReader;r.onload=()=>{c.image=r.result;save();home()};r.readAsDataURL(f)}else{save();home()}
+}
+function openChild(id){childId=id;activeTab=child().tabs[0].id;view="month";selectedDate=new Date();page()}
+function page(){
+ let c=child();if(!c)return home();let t=c.tabs.find(x=>x.id===activeTab)||c.tabs[0];activeTab=t.id;
+ root.innerHTML=`<div class="app"><div class="top"><button class="secondary" onclick="home()">← الأطفال</button>
+ <div><div class="brand">${esc(c.name)}</div><span class="muted">صفحة الطفل</span></div>
+ <div class="actions"><button class="secondary" onclick="childSettings()">⚙️</button><button onclick="contactsPage()">📞 دليل التواصل</button></div></div>
+ <div class="term"><div><b>📅 مدة التيرم</b><div class="muted">${c.termStart&&c.termEnd?c.termStart+" → "+c.termEnd:"غير محددة"}</div></div><button class="secondary" onclick="termSettings()">تحديد / تعديل</button></div>
+ <div class="panel"><div class="tabs">${c.tabs.map(t=>`<button class="tab ${t.id===activeTab?"active":""}" onclick="activeTab='${t.id}';view='month';page()">${esc(t.name)}</button>`).join("")}<button class="tab" onclick="manageTabs()">＋ تبويبات وترتيب</button></div></div>
+ ${t.type==="school"?schoolPage():appointmentsPage()}</div>`;
+}
+function termSettings(){
+ let c=child();root.innerHTML=`<div class="app"><div class="panel"><button class="secondary" onclick="page()">← العودة</button><h2>مدة التيرم</h2>
+ <div class="form"><label class="field">بداية التيرم<input id="termStart" type="date" value="${c.termStart}"></label><label class="field">نهاية التيرم<input id="termEnd" type="date" value="${c.termEnd}"></label></div><br><button onclick="saveTerm()">حفظ</button></div></div>`;
+}
+function saveTerm(){let c=child();if(termStart.value&&termEnd.value&&termStart.value>termEnd.value)return alert("تاريخ البداية يجب أن يسبق النهاية.");c.termStart=termStart.value;c.termEnd=termEnd.value;save();page()}
+function childSettings(){
+ let c=child();root.innerHTML=`<div class="app"><div class="panel"><button class="secondary" onclick="page()">← العودة</button><h2>بيانات الطفل</h2>
+ <div class="form"><label class="field">الاسم<input id="editName" value="${esc(c.name)}"></label><label class="field">الصورة<input id="editImg" type="file" accept="image/*"></label></div><br>
+ <div class="actions"><button onclick="saveChildEdit()">حفظ</button><button class="danger" onclick="deleteChild()">حذف الطفل</button></div></div></div>`;
+}
+function saveChildEdit(){
+ let c=child();c.name=editName.value.trim()||c.name;let f=editImg.files[0];
+ if(f){let r=new FileReader;r.onload=()=>{c.image=r.result;save();home()};r.readAsDataURL(f)}else{save();home()}
+}
+function deleteChild(){if(!confirm("سيتم حذف الطفل وكل بياناته. هل أنت متأكد؟"))return;db.children=db.children.filter(x=>x.id!==childId);save();childId=null;home()}
+function schoolPage(){
+ let c=child(),g=c.school.grid||{};
+ return`<div class="panel"><div class="top"><div><h2>🏫 المدرسة</h2><span class="muted">أضف المواد مرة واحدة ثم اخترها من القوائم.</span></div><button class="secondary" onclick="schoolSettings()">إعدادات المدرسة</button></div>
+ <div class="form"><label class="field">مادة جديدة<input id="subjectInput" placeholder="مثال: رياضيات"></label><button onclick="addSubject()">إضافة المادة</button></div>
+ <div class="school"><table><thead><tr><th>الحصة</th>${DAYS.slice(0,5).map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>
+ ${[1,2,3,4,5,6,7].map(r=>`<tr><td>${r}</td>${DAYS.slice(0,5).map((d,i)=>`<td><select onchange="setCell(${r},${i},this.value)"><option value="">—</option>${c.subjects.map(s=>`<option value="${esc(s)}" ${g[r+"_"+i]===s?"selected":""}>${esc(s)}</option>`).join("")}</select></td>`).join("")}</tr>`).join("")}
+ </tbody></table></div><p class="muted">الذهاب: ${time12(c.school.start)} · الخروج: ${time12(c.school.end)}</p></div>`;
+}
+function addSubject(){let c=child(),s=subjectInput.value.trim();if(!s)return;if(!c.subjects.includes(s))c.subjects.push(s);save();page()}
+function setCell(r,d,v){let c=child();c.school.grid[r+"_"+d]=v;save()}
+function schoolSettings(){let c=child();root.innerHTML=`<div class="app"><div class="panel"><button class="secondary" onclick="page()">← العودة</button><h2>مواعيد المدرسة</h2>
+ <div class="form"><label class="field">ميعاد الذهاب<input id="schoolStart" type="time" value="${c.school.start}"></label><label class="field">ميعاد الخروج<input id="schoolEnd" type="time" value="${c.school.end}"></label></div><br><button onclick="saveSchool()">حفظ</button></div></div>`}
+function saveSchool(){let c=child();c.school.start=schoolStart.value;c.school.end=schoolEnd.value;save();page()}
+function contactWords(t){if(t==="doctor")return["طبيب / دكتور"];if(t==="training")return["مدرب / كوتش"];if(t==="lessons")return["مدرس"];if(t==="quran")return["شيخ / مُحفظ"];return["مدرس","طبيب / دكتور","مدرب / كوتش","شيخ / مُحفظ"]}
+function contactsFor(t){return db.contacts.filter(c=>contactWords(t).includes(c.label))}
+function appointmentsPage(){
+ let c=child(),data=c.events[activeTab]||[],people=contactsFor(activeTab),name=c.tabs.find(x=>x.id===activeTab).name;
+ return`<div class="panel"><div class="top"><div><h2>📅 ${esc(name)}</h2><span class="muted">الموعد يُضاف داخل الصفحة بدون نافذة منبثقة.</span></div>
+ <div class="actions"><button class="secondary" onclick="view='day';page()">اليوم</button><button class="secondary" onclick="view='week';page()">الأسبوع</button><button class="secondary" onclick="view='month';page()">الشهر</button></div></div>
+ <div class="panel"><h3>إضافة موعد</h3><div class="form">
+ <label class="field">اسم الموعد<input id="eventTitle"></label><label class="field">التاريخ<input id="eventDate" type="date"></label>
+ <label class="field">من<input id="eventTime" type="time"></label><label class="field">إلى<input id="eventEnd" type="time"></label>
+ <label class="field">الاسم من دليل التواصل<select id="eventPerson"><option value="">بدون</option>${people.map(p=>`<option value="${p.id}">${esc(p.name)} — ${esc(p.type)}</option>`).join("")}</select></label>
+ <label class="field">التكرار<select id="repeatMode" onchange="toggleDays()"><option value="once">مرة واحدة</option><option value="weekly">تكرار أسبوعي حسب الأيام</option></select></label>
+ <label class="field">التنبيه قبل الموعد<select id="alarm">${[0,5,10,15,30,60].map(n=>`<option value="${n}" ${n===10?"selected":""}>${n} دقيقة</option>`).join("")}</select></label>
+ </div><div id="daysBox" style="display:none;margin-top:12px">${DAYS.map((x,i)=>`<label style="margin-left:10px"><input class="dayCheck" type="checkbox" value="${i}"> ${x}</label>`).join("")}</div><br><button onclick="addEvent()">حفظ الموعد</button></div>
+ ${financePage(c,activeTab)}${view==="month"?monthView(data):view==="week"?weekView(data):dayView(data)}</div>`;
+}
+function toggleDays(){daysBox.style.display=repeatMode.value==="weekly"?"block":"none"}
+function addEvent(){
+ let c=child(),p=db.contacts.find(x=>x.id===eventPerson.value),base={title:eventTitle.value.trim(),time:eventTime.value,end:eventEnd.value,personId:p?.id||"",person:p?.name||"",phone:p?.phone||"",alert:Number(alarm.value),seriesId:uid(),repeat:false};
+ if(!base.title||!eventDate.value||!base.time)return alert("أكمل اسم الموعد والتاريخ والوقت.");
+ if(repeatMode.value==="weekly"){
+  if(!c.termStart||!c.termEnd)return alert("حدد مدة التيرم أولًا.");
+  let chosen=[...document.querySelectorAll(".dayCheck:checked")].map(x=>+x.value);if(!chosen.length)return alert("اختر أيام التكرار.");
+  let d=new Date(eventDate.value+"T00:00:00"),end=new Date(c.termEnd+"T00:00:00"),start=new Date(c.termStart+"T00:00:00");if(d<start)d=start;
+  while(d<=end){let idx=(d.getDay()+1)%7;if(chosen.includes(idx))c.events[activeTab].push({...base,id:uid(),date:dateStr(d),day:idx,repeat:true});d.setDate(d.getDate()+1)}
+ }else{let d=new Date(eventDate.value+"T00:00:00");c.events[activeTab].push({...base,id:uid(),date:eventDate.value,day:(d.getDay()+1)%7})}
+ save();
+ try{(c.events[activeTab]||[]).filter(x=>x.seriesId===base.seriesId).forEach(x=>{if(x.alert>0&&window.Android) Android.scheduleAlarm(x.id,x.date+"T"+x.time,x.title,x.alert);});}catch(e){}
+ page();
+}
+function monthView(data){
+ let y=calDate.getFullYear(),m=calDate.getMonth(),first=new Date(y,m,1),count=new Date(y,m+1,0).getDate(),off=(first.getDay()+1)%7;
+ let h=`<div class="panel"><div class="top"><button class="secondary" onclick="calDate.setMonth(calDate.getMonth()-1);page()">‹</button><h3>${calDate.toLocaleDateString("ar-EG",{month:"long",year:"numeric"})}</h3><button class="secondary" onclick="calDate.setMonth(calDate.getMonth()+1);page()">›</button></div><div class="calendar">${DAYS.map(x=>`<div class="calhead">${x}</div>`).join("")}`;
+ for(let i=0;i<off;i++)h+="<div></div>";
+ for(let n=1;n<=count;n++){let d=new Date(y,m,n),s=dateStr(d),ev=data.filter(e=>e.date===s);h+=`<div class="calday ${s===dateStr(new Date())?"today":""}" onclick="selectedDate=new Date(${y},${m},${n});view='day';page()"><b>${n}</b>${ev.slice(0,3).map(e=>`<span class="dot">${time12(e.time)} ${esc(e.title)}</span>`).join("")}${ev.length>3?`<span class="muted">+${ev.length-3}</span>`:""}</div>`}
+ return h+"</div></div>";
+}
+function weekView(data){
+ let base=new Date(selectedDate),idx=(base.getDay()+1)%7,ds=[];for(let i=0;i<7;i++){let d=new Date(base);d.setDate(base.getDate()-idx+i);ds.push(d)}
+ return`<div class="panel"><h3>الأسبوع</h3><div class="week">${ds.map(d=>{let s=dateStr(d),ev=data.filter(e=>e.date===s);return`<div class="day"><b>${DAYS[(d.getDay()+1)%7]} ${d.getDate()}</b>${ev.map(eventCard).join("")||'<div class="muted" style="margin-top:12px">لا مواعيد</div>'}</div>`}).join("")}</div></div>`;
+}
+function dayView(data){let s=dateStr(selectedDate),ev=data.filter(e=>e.date===s);return`<div class="panel"><h3>${selectedDate.toLocaleDateString("ar-EG",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}</h3>${ev.map(eventCard).join("")||'<div class="empty">لا توجد مواعيد.</div>'}</div>`}
+function eventCard(e){
+ return`<div class="event"><b>${esc(e.title)}</b><small>${time12(e.time)}${e.end?" — "+time12(e.end):""}</small>${e.person?`<small>👤 ${esc(e.person)}</small>`:""}${e.repeat?'<span class="badge">متكرر</span>':""}<div class="actions"><button class="secondary" onclick="editEvent('${e.id}')">تعديل</button>${e.phone?`<button class="ok" onclick="whatsapp('${esc(e.phone)}')">واتساب</button>`:""}<button class="danger" onclick="deleteEvent('${e.id}')">حذف</button></div></div>`;
+}
+function editEvent(id){
+ let c=child(),e=(c.events[activeTab]||[]).find(x=>x.id===id);if(!e)return;
+ root.innerHTML=`<div class="app"><div class="panel"><button class="secondary" onclick="page()">← العودة</button><h2>تعديل الموعد</h2>
+ <div class="form"><label class="field">اسم الموعد<input id="editTitle" value="${esc(e.title)}"></label><label class="field">التاريخ<input id="editDate" type="date" value="${e.date}"></label><label class="field">من<input id="editTime" type="time" value="${e.time}"></label><label class="field">إلى<input id="editEnd" type="time" value="${e.end||""}"></label></div><br>
+ <div class="actions"><button onclick="updateOne('${id}')">تعديل هذا الموعد فقط</button>${e.repeat?`<button onclick="updateFuture('${id}')">تعديل هذا الموعد وكل المواعيد القادمة</button>`:""}</div></div></div>`;
+}
+function updateOne(id){let e=child().events[activeTab].find(x=>x.id===id);Object.assign(e,{title:editTitle.value,date:editDate.value,time:editTime.value,end:editEnd.value});save();try{if(e.alert>0&&window.Android)Android.scheduleAlarm(e.id,e.date+"T"+e.time,e.title,e.alert)}catch(x){};page()}
+function updateFuture(id){let c=child(),e=c.events[activeTab].find(x=>x.id===id),series=e.seriesId,from=e.date;c.events[activeTab].forEach(x=>{if(x.seriesId===series&&x.date>=from){x.title=editTitle.value;x.time=editTime.value;x.end=editEnd.value}});save();scheduleAndroidReminder(e);page()}
+function deleteEvent(id){
+ let c=child(),e=c.events[activeTab].find(x=>x.id===id);if(!e)return;
+ if(!e.repeat){c.events[activeTab]=c.events[activeTab].filter(x=>x.id!==id);save();page();return}
+ let all=confirm("اضغط «موافق» لحذف التكرار بالكامل. اضغط «إلغاء» لحذف هذا الموعد فقط.");
+ c.events[activeTab]=all?c.events[activeTab].filter(x=>x.seriesId!==e.seriesId):c.events[activeTab].filter(x=>x.id!==id);save();page();
+}
+function whatsapp(phone){let n=String(phone).replace(/\D/g,"");if(n.startsWith("0"))n="20"+n.slice(1);window.open("https://wa.me/"+n,"_blank")}
+
+function financePage(c,tab){
+  if(tab!=="lessons" && tab!=="training") return "";
+  c.expenses=c.expenses||[];
+  let relevant=contactsFor(tab);
+  return `<div class="panel"><div class="top"><div><h3>💰 المصاريف والسداد</h3><span class="muted">للدروس والمدربين</span></div>
+  <button class="secondary" onclick="saveSoundChoice()">🔊 إعداد صوت التنبيه</button></div>
+  <div class="form">
+    <label class="field">المدرس/المدرب<select id="expensePerson"><option value="">اختر</option>${relevant.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>
+    <label class="field">المقابل الشهري<input id="expenseAmount" type="number" min="0" placeholder="مثال: 500"></label>
+    <label class="field">يوم السداد<input id="expenseDay" type="number" min="1" max="31" placeholder="5"></label>
+    <label class="field">تنبيه قبل السداد<select id="expenseAlert"><option value="0">بدون</option><option value="1">قبل يوم</option><option value="3">قبل 3 أيام</option><option value="7">قبل أسبوع</option></select></label>
+  </div><br><button onclick="addExpense()">إضافة المصروف</button>
+  ${c.expenses.filter(x=>x.tab===tab).map(x=>`<div class="event"><b>${esc(x.person)}</b><small>${x.amount} جنيه شهريًا · يوم ${x.day} من الشهر</small>
+  <div class="actions"><button class="${x.paid?'ok':'danger'}" onclick="togglePaid('${x.id}')">${x.paid?'✓ تم الدفع':'لم يتم الدفع'}</button><button class="danger" onclick="deleteExpense('${x.id}')">حذف</button></div></div>`).join("") || '<div class="empty">لا توجد مصروفات مسجلة.</div>'}
+  <div class="soundBox"><span class="muted">الصوت المخصص: ${c.soundUri?'تم اختيار صوت من الهاتف':'الصوت الافتراضي'}</span></div>
+  </div>`;
+}
+function addExpense(){
+ let c=child(),p=db.contacts.find(x=>x.id===expensePerson.value),a=Number(expenseAmount.value),d=Number(expenseDay.value);
+ if(!p||!a||d<1||d>31)return alert("أكمل بيانات المصروف.");
+ c.expenses=c.expenses||[];c.expenses.push({id:uid(),tab:activeTab,personId:p.id,person:p.name,amount:a,day:d,alert:Number(expenseAlert.value),paid:false});
+ save();page();
+}
+function togglePaid(id){let c=child(),x=(c.expenses||[]).find(x=>x.id===id);if(x){x.paid=!x.paid;save();page()}}
+function deleteExpense(id){let c=child();if(!confirm("حذف المصروف؟"))return;c.expenses=(c.expenses||[]).filter(x=>x.id!==id);save();page()}
+function saveSoundChoice(){let c=child();if(window.Android&&Android.pickSound){Android.pickSound()}else{alert("اختيار صوت الهاتف متاح داخل نسخة Android.");}}
+window.onAndroidSoundPicked=function(uri){let c=child();if(c){c.soundUri=uri;save();page()}}
+function scheduleAndroidReminder(e){
+ if(!window.Android || !Android.schedule || !e.date || !e.time) return;
+ let d=new Date(e.date+"T"+e.time+":00").getTime()-(Number(e.alert||0)*60000);
+ if(d>Date.now()) Android.schedule(e.title,d,e.id);
+}
+
+function contactsPage(){
+ let groups={};db.contacts.forEach(c=>(groups[c.label]??=[]).push(c));
+ root.innerHTML=`<div class="app"><div class="top"><button class="secondary" onclick="home()">← الأطفال</button><h2>📞 دليل التواصل</h2></div>
+ <div class="panel"><div class="tabs"><button class="tab active">📞 دليل التواصل</button><button class="tab" onclick="home()">👦 الأطفال</button></div></div>
+ <div class="panel"><h3>إضافة شخص</h3><div class="form"><label class="field">الاسم<input id="contactName"></label><label class="field">النوع<input id="contactType" placeholder="مدرس لغة عربية / طبيب أطفال / كوتش سباحة / محفظ قرآن"></label><label class="field">رقم الهاتف<input id="contactPhone" inputmode="tel"></label></div>
+ <div class="notice">يجب أن ينتج عن النوع تصنيف واحد فقط. مثال: «مدرس لغة عربية» مقبول، أما «دكتور ومدرس جامعي» فمرفوض.</div><br><button onclick="addContact()">حفظ</button></div>
+ ${Object.keys(groups).sort().map(g=>`<div class="panel"><h3>${esc(g)}</h3>${groups[g].map(c=>`<div class="contact"><div><b>${esc(c.name)}</b><div class="muted">${esc(c.type)}${c.phone?" · "+esc(c.phone):""}</div></div><div class="actions">${c.phone?`<button class="ok" onclick="whatsapp('${esc(c.phone)}')">💬 واتساب</button>`:""}<button class="danger" onclick="deleteContact('${c.id}')">حذف</button></div></div>`).join("")}</div>`).join("")||'<div class="empty">الدليل فارغ.</div>'}
+ </div>`;
+}
+function addContact(){
+ let n=contactName.value.trim(),t=contactType.value.trim(),label=contactLabel(t);if(!n||!t)return alert("أكمل الاسم والنوع.");
+ if(!label)return alert("لا يمكن حفظ هذا النوع. استخدم تصنيفًا واحدًا واضحًا: مدرس، طبيب/دكتور، مدرب/كوتش، شيخ/محفظ.");
+ db.contacts.push({id:uid(),name:n,type:t,label,phone:contactPhone.value.trim()});save();contactsPage();
+}
+function deleteContact(id){if(!confirm("حذف جهة الاتصال؟"))return;db.contacts=db.contacts.filter(x=>x.id!==id);save();contactsPage()}
+function manageTabs(){
+ let c=child();root.innerHTML=`<div class="app"><div class="panel"><button class="secondary" onclick="page()">← العودة</button><h2>تبويبات ${esc(c.name)}</h2>
+ ${c.tabs.map((t,i)=>`<div class="contact"><b>${esc(t.name)}</b><div class="actions"><button class="secondary" onclick="moveTab(${i},-1)">⬆</button><button class="secondary" onclick="moveTab(${i},1)">⬇</button>${t.id!=="school"?`<button class="danger" onclick="removeTab(${i})">حذف</button>`:""}</div></div>`).join("")}
+ <hr><div class="form"><label class="field">اسم تبويب جديد<input id="tabName" placeholder="مثال: حفظ قرآن"></label></div><br><button onclick="addTab()">إضافة تبويب</button></div></div>`;
+}
+function moveTab(i,d){let c=child(),j=i+d;if(j<0||j>=c.tabs.length)return;[c.tabs[i],c.tabs[j]]=[c.tabs[j],c.tabs[i]];save();manageTabs()}
+function addTab(){let c=child(),n=tabName.value.trim();if(!n)return;let id=uid();c.tabs.push({id,name:n,type:"appointments"});c.events[id]=[];save();manageTabs()}
+function removeTab(i){let c=child(),t=c.tabs[i];if(t.id==="school")return;if(!confirm("حذف التبويب وكل مواعيده؟"))return;c.tabs.splice(i,1);delete c.events[t.id];activeTab=c.tabs[0].id;save();manageTabs()}
+login();
+</script>
+</body></html>
