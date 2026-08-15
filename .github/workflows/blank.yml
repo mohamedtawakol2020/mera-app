@@ -1,4 +1,4 @@
-name: Build Mera APK
+name: Build Mera APK V4
 
 on:
   workflow_dispatch:
@@ -23,130 +23,28 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK
         run: |
           yes | sdkmanager --licenses || true
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract Mera V4
+        run: |
+          rm -rf app
+          unzip -o mera-v4.zip -d .
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Create Android project structure
-        run: |
-          mkdir -p app/src/main/java/com/mohamedtawakol/mera
-          mkdir -p app/src/main/assets
-          mkdir -p app/src/main/res/values
-
-          cp MainActivity.java app/src/main/java/com/mohamedtawakol/mera/MainActivity.java
-          cp ReminderReceiver.java app/src/main/java/com/mohamedtawakol/mera/ReminderReceiver.java
-
-          if [ -f AlarmReceiver.java ]; then
-            cp AlarmReceiver.java app/src/main/java/com/mohamedtawakol/mera/AlarmReceiver.java
-          fi
-
-          cp index.html app/src/main/assets/index.html
-          cp styles.xml app/src/main/res/values/styles.xml
-
-      - name: Create settings.gradle
-        run: |
-          cat > settings.gradle <<'EOF'
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-
-          rootProject.name = "Mera"
-          include(":app")
-          EOF
-
-      - name: Create root build.gradle
-        run: |
-          cat > build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application' version '8.6.1' apply false
-          }
-          EOF
-
-      - name: Create app/build.gradle
-        run: |
-          cat > app/build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application'
-          }
-
-          android {
-              namespace 'com.mohamedtawakol.mera'
-              compileSdk 35
-
-              defaultConfig {
-                  applicationId 'com.mohamedtawakol.mera'
-                  minSdk 23
-                  targetSdk 35
-                  versionCode 1
-                  versionName '1.0'
-              }
-          }
-          EOF
-
-      - name: Create AndroidManifest.xml
-        run: |
-          cat > app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
-
-              <application
-                  android:theme="@style/AppTheme"
-                  android:label="مِرآة"
-                  android:allowBackup="true"
-                  android:supportsRtl="true">
-
-                  <activity
-                      android:name=".MainActivity"
-                      android:screenOrientation="portrait"
-                      android:exported="true">
-
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-
-                  </activity>
-
-                  <receiver
-                      android:name=".AlarmReceiver"
-                      android:exported="false"/>
-
-                  <receiver
-                      android:name=".ReminderReceiver"
-                      android:exported="false"/>
-
-              </application>
-
-          </manifest>
-          EOF
-
       - name: Build APK
         run: |
           gradle :app:assembleDebug --no-daemon
 
-      - name: Upload APK
+      - name: Upload Mera V4 APK
         uses: actions/upload-artifact@v4
         with:
-          name: mera-debug-apk
+          name: mera-v4-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
